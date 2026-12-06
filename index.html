@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>운정고 1학년 2학기 원점수 계산기</title>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            padding: 20px;
+            background-color: #f4f7f6;
+        }
+        .container {
+            max-width: 750px;
+            margin: 0 auto;
+            background-color: #fff;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #777;
+            font-size: 0.9em;
+            margin-bottom: 25px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        th, td {
+            border: 1px solid #e0e0e0;
+            padding: 12px 8px;
+            text-align: center;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+            font-weight: bold;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .subject-name {
+            font-weight: bold;
+            color: #333;
+        }
+        .ratio-badge {
+            display: block;
+            font-size: 0.78em;
+            color: #666;
+            font-weight: normal;
+            margin-top: 3px;
+        }
+        input {
+            width: 75px;
+            padding: 8px;
+            font-size: 0.95em;
+            text-align: center;
+            border: 1.5px solid #ddd;
+            border-radius: 5px;
+            transition: border 0.2s;
+        }
+        input:focus {
+            border-color: #3498db;
+            outline: none;
+        }
+        .exact-score {
+            font-weight: bold;
+            color: #2980b9;
+        }
+        .final-score {
+            font-weight: bold;
+            color: #e74c3c;
+            font-size: 1.1em;
+        }
+        .btn-area {
+            text-align: center;
+            margin-top: 10px;
+        }
+        button {
+            padding: 10px 22px;
+            font-size: 0.95em;
+            background-color: #95a5a6;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #7f8c8d;
+        }
+        .info-note {
+            margin-top: 20px;
+            font-size: 0.85em;
+            color: #666;
+            background-color: #f8f9fa;
+            padding: 12px;
+            border-left: 4px solid #3498db;
+            border-radius: 0 4px 4px 0;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📝 1학년 2학기 내신 원점수 계산기</h2>
+    <div class="subtitle">1·2차 지필(각 100점 만점)과 수행평가(환산점 그대로)를 입력하면 자동 계산됩니다.</div>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 22%;">과목 (비율)</th>
+                <th style="width: 18%;">1차 지필<br><small>(100점 만점)</small></th>
+                <th style="width: 18%;">2차 지필<br><small>(100점 만점)</small></th>
+                <th style="width: 18%;">수행평가<br><small>(만점 기준)</small></th>
+                <th style="width: 12%;">환산 합계</th>
+                <th style="width: 12%;">생기부<br><small>(반올림)</small></th>
+            </tr>
+        </thead>
+        <tbody id="scoreBody">
+            <!-- 자바스크립트로 과목 행이 자동 생성됩니다 -->
+        </tbody>
+    </table>
+
+    <div class="btn-area">
+        <button onclick="resetAll()">전체 초기화</button>
+    </div>
+
+    <div class="info-note">
+        💡 <strong>계산 방식:</strong> 지필고사는 입력한 점수(100점 만점)에 각 회차 비율(전체의 절반)을 곱해 환산되며, 수행평가는 입력한 점수 그대로 합산됩니다. 최종 원점수는 소수 첫째 자리에서 반올림하여 정수로 표기됩니다.
+    </div>
+</div>
+
+<script>
+    // 2학기 과목별 설정 (examRatio: 전체 정기시험 비율, perfMax: 수행평가 만점)
+    const subjects = [
+        { name: "공통국어2", examRatio: 50, perfMax: 50 },
+        { name: "공통수학2", examRatio: 50, perfMax: 50 },
+        { name: "공통영어2", examRatio: 50, perfMax: 50 },
+        { name: "한국사2",   examRatio: 50, perfMax: 50 },
+        { name: "통합사회2", examRatio: 30, perfMax: 70 },
+        { name: "통합과학2", examRatio: 40, perfMax: 60 }
+    ];
+
+    const tbody = document.getElementById('scoreBody');
+
+    // 화면 초기 렌더링
+    function initTable() {
+        tbody.innerHTML = "";
+        subjects.forEach((sub, idx) => {
+            const halfExam = sub.examRatio / 2;
+            const row = `
+                <tr>
+                    <td class="subject-name">
+                        ${sub.name}
+                        <span class="ratio-badge">지필 ${sub.examRatio}% (${halfExam}+${halfExam}) / 수행 ${sub.perfMax}</span>
+                    </td>
+                    <td><input type="number" id="exam1_${idx}" min="0" max="100" step="0.1" placeholder="100만점" oninput="calcRow(${idx})"></td>
+                    <td><input type="number" id="exam2_${idx}" min="0" max="100" step="0.1" placeholder="100만점" oninput="calcRow(${idx})"></td>
+                    <td><input type="number" id="perf_${idx}" min="0" max="${sub.perfMax}" step="0.1" placeholder="${sub.perfMax}만점" oninput="calcRow(${idx})"></td>
+                    <td class="exact-score" id="exact_${idx}">0.00</td>
+                    <td class="final-score" id="final_${idx}">0</td>
+                </tr>
+            `;
+            tbody.innerHTML += row;
+        });
+    }
+
+    // 실시간 행 계산
+    function calcRow(idx) {
+        const sub = subjects[idx];
+        const halfRatio = (sub.examRatio / 2) / 100; // 예: 30% -> 15% -> 0.15
+
+        const e1 = parseFloat(document.getElementById(`exam1_${idx}`).value) || 0;
+        const e2 = parseFloat(document.getElementById(`exam2_${idx}`).value) || 0;
+        const perf = parseFloat(document.getElementById(`perf_${idx}`).value) || 0;
+
+        // 지필 환산 + 수행 점수 그대로
+        const total = (e1 * halfRatio) + (e2 * halfRatio) + perf;
+        const rounded = Math.round(total);
+
+        document.getElementById(`exact_${idx}`).innerText = total.toFixed(2);
+        document.getElementById(`final_${idx}`).innerText = rounded;
+    }
+
+    // 전체 초기화
+    function resetAll() {
+        subjects.forEach((_, idx) => {
+            document.getElementById(`exam1_${idx}`).value = "";
+            document.getElementById(`exam2_${idx}`).value = "";
+            document.getElementById(`perf_${idx}`).value = "";
+            document.getElementById(`exact_${idx}`).innerText = "0.00";
+            document.getElementById(`final_${idx}`).innerText = "0";
+        });
+    }
+
+    // 실행
+    initTable();
+</script>
+
+</body>
+</html>
